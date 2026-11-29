@@ -2,14 +2,15 @@
 
 ## Enhanced fork
 
-### [Unreleased]
+### [enhanced-v1.12.0]
 
 #### Added
 - The launcher UI is now in Simplified Chinese, including all numerals and Latin
   text, drawn with a WenQuanYi Bitmap Song dot-matrix font. The old proportional
   Japanese font files are replaced by a single 9pt bitmap `.nft2` font in `arm9/data`.
   The screens added upstream since are in Chinese too: the save picker, the New save
-  and Language entries in the menu, and the play time figures in the panels.
+  and Language entries in the menu, the Completed filter with its All, Hidden and Only
+  states, and the play time figures in the panels.
 - A DS game can start in a language other than the console's. Language in the menu, next to New
   save, moves the highlighted DS game to the next language of its region and names it; Console
   is the default. The choice is `gameLanguage` in `gamedata.json`. It needs a Pico Loader
@@ -32,6 +33,12 @@
   with only the keys it knows, resetting `romBrowserHideEmptyFolders`, `saveLocation`,
   `launchTracking` and `backlightLevel`, while `gamedata.json` is kept (upstream `f58f427`).
   It also describes the Chinese-only interface instead of saying only `english` is supported.
+- The keys of the in-game exit can be changed with `exitCombo` in `settings.json`, like
+  `"exitCombo": "L+R+Start+Down"`. They can be L, R, Start, Select and the d-pad, at least three
+  of them with Start or Select; a combo the loader doesn't take, or a misspelled one, gives
+  L+R+Right+Select. It needs a Pico Loader Enhanced newer than v1.0.1. Going back to v1.11.0 or
+  earlier, or to the official launcher, deletes `exitCombo` from `settings.json` the first time
+  it saves. Smealm proposed it (#51).
 
 #### Changed
 - Play time is measured now, with Pico Loader Enhanced: the loader counts the frames a DS game
@@ -42,6 +49,11 @@
   counted, the clock until the next launcher boot, stays in `gamedata.json` as `playMinutes` and
   is no longer shown. Going back to v1.11.0 or earlier deletes `playSeconds` from `gamedata.json`
   the first time it saves.
+- Only completed in the menu is now Completed, with three states it names at its end: All, Hidden,
+  which leaves completed games out, and Only, which shows only them. Ema-00v asked for it (#48).
+- The two filters in the menu no longer close it. A tap changes the filter, and the browser
+  follows when the menu closes with B or a tap outside it. Picking another entry, such as
+  Statistics, leaves the filters as they were.
 
 #### Fixed
 - Titles in the file list could come out blank, repeated, mixed up or from the folder just left

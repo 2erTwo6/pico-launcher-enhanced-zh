@@ -262,22 +262,17 @@ void RomBrowserController::ToggleCompleted(const FileInfo& fileInfo, const char*
         sizeof(fullPath) / sizeof(fullPath[0]));
     _gameDataService->ToggleCompleted(fileInfo.GetFileName(), gameCode, fullPath);
     _gameDataService->SaveAsync(_ioTaskQueue);
-    if (_completedFilter)
+    if (_completedFilter != CompletedFilter::All)
     {
-        // a game unmarked as completed must drop out of the filtered view
+        // with Only a game unmarked as completed drops out of the view, with Hidden a marked one
         _stateMachine.Fire(RomBrowserStateTrigger::ChangeDisplayMode);
     }
 }
 
-void RomBrowserController::ToggleFavoritesFilter()
+void RomBrowserController::SetFilters(bool favoritesOnly, CompletedFilter completedFilter)
 {
-    _favoritesFilter = !_favoritesFilter;
-    _stateMachine.Fire(RomBrowserStateTrigger::ChangeDisplayMode);
-}
-
-void RomBrowserController::ToggleCompletedFilter()
-{
-    _completedFilter = !_completedFilter;
+    _favoritesFilter = favoritesOnly;
+    _completedFilter = completedFilter;
     _stateMachine.Fire(RomBrowserStateTrigger::ChangeDisplayMode);
 }
 
@@ -931,6 +926,7 @@ void RomBrowserController::BeginLaunch()
         gameDataChanged = true;
     }
     pload_setCountPlayTime(_appSettingsService->GetAppSettings().launchTracking);
+    pload_setExitComboKeys(_appSettingsService->GetAppSettings().exitComboKeys);
     if (gameDataChanged)
         _gameDataService->SaveAsync(_ioTaskQueue);
     _ioTaskQueue->Enqueue([this] (const vu8& cancelRequested)

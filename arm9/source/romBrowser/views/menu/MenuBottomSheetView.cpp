@@ -42,8 +42,8 @@
 #define ROWS_Y              40
 #define ROW_SPACING         26
 
-// Inside an item. "Japanese", the longest state, takes all 34 px and leaves the
-// name 48, of which "Language" takes 47.
+// Inside an item. A language's two Han characters take 24 px of the 34,
+// leaving the name 48, enough for "语言".
 #define ICON_DX             4
 #define ICON_DY             4
 #define ICON_SIZE           16
@@ -51,6 +51,9 @@
 #define NAME_DY             4
 #define STATE_WIDTH         34
 #define STATE_DY            7
+// "仅通关", the completed filter's longest state, takes 36 px (three Han
+// characters at 12 px) and leaves the name 42, enough for "通关".
+#define SHORT_STATE_WIDTH   40
 
 // In the save picker's entries, which have no icon: "16/11" takes 30 of the 32 px
 // in the dot-matrix font, leaving the name 68, enough for "+ 新建存档".
@@ -80,8 +83,14 @@ static constexpr MenuEntry kEntries[] =
     { "新建存档", 2, 0 },
     { "语言", 2, 1 },
     { "仅收藏", 3, 0 },
-    { "仅通关", 3, 1 }
+    { "通关", 3, 1 }
 };
+
+static const char* GetCompletedFilterName(CompletedFilter completedFilter)
+{
+    return completedFilter == CompletedFilter::Hidden ? "隐藏"
+        : completedFilter == CompletedFilter::Only ? "仅通关" : "全部";
+}
 
 // By PicoLoaderGameLanguage, from Japanese to Korean. Two characters each: the
 // 34 px the state has at the end of a 112 px cell holds no more than that.
@@ -98,7 +107,8 @@ MenuItemView::MenuItemView(IMenuItemHost* sheet, int index, int width, const cha
     const MaterialColorScheme* materialColorScheme, const IFontRepository* fontRepository, Layout layout)
     : _sheet(sheet), _index(index), _width(width)
     , _nameX(layout == Layout::SavePicker ? SAVE_PICKER_NAME_DX : NAME_DX)
-    , _stateWidth(layout == Layout::SavePicker ? DATE_WIDTH : STATE_WIDTH)
+    , _stateWidth(layout == Layout::SavePicker ? DATE_WIDTH
+        : layout == Layout::MenuShortState ? SHORT_STATE_WIDTH : STATE_WIDTH)
     , _activeColor(activeColor), _materialColorScheme(materialColorScheme)
 {
     int nameWidth = width - _nameX - 4 - (stateText ? _stateWidth : 0);
@@ -109,7 +119,8 @@ MenuItemView::MenuItemView(IMenuItemHost* sheet, int index, int width, const cha
     AddChildTail(_nameLabel.GetPointer());
     if (stateText)
     {
-        // "Japanese" is the longest
+        // the language names are two Han characters; the completed filter's states
+        // have their own width (see SHORT_STATE_WIDTH)
         _stateLabel = Label2DView::CreateShared(_stateWidth, 16, 8, fontRepository->GetFont(FontType::Medium7_5));
         _stateLabel->SetHorizontalAlignment(Alignment::End);
         _stateLabel->SetText(stateText);
@@ -250,10 +261,12 @@ MenuBottomSheetView::MenuBottomSheetView(SharedPtr<MenuViewModel> viewModel,
     for (int i = 0; i < ITEM_COUNT; i++)
     {
         const char* stateText = i == ITEM_NEW_SAVE && newSaveSlot != 0 ? newSaveText
-            : i == ITEM_LANGUAGE ? GetGameLanguageName(_viewModel->GetGameLanguage()) : nullptr;
+            : i == ITEM_LANGUAGE ? GetGameLanguageName(_viewModel->GetGameLanguage())
+            : i == ITEM_COMPLETED_FILTER ? GetCompletedFilterName(_viewModel->GetCompletedFilter()) : nullptr;
         _items[i] = MenuItemView::CreateShared(this, i, CELL_WIDTH,
             kEntries[i].name, stateText, i == ITEM_COMPLETED_FILTER ? kCompletedGreen : kFavoriteRed,
-            materialColorScheme, fontRepository);
+            materialColorScheme, fontRepository,
+            i == ITEM_COMPLETED_FILTER ? MenuItemView::Layout::MenuShortState : MenuItemView::Layout::Menu);
         if (IsShown(i))
             AddChildTail(_items[i].GetPointer());
     }
@@ -323,7 +336,7 @@ void MenuBottomSheetView::Update()
     }
     _items[ITEM_DELETE]->SetEnabled(_viewModel->CanDeleteSelected());
     _items[ITEM_FAVORITES_FILTER]->SetActive(_viewModel->IsFavoritesFilterEnabled());
-    _items[ITEM_COMPLETED_FILTER]->SetActive(_viewModel->IsCompletedFilterEnabled());
+    _items[ITEM_COMPLETED_FILTER]->SetActive(_viewModel->GetCompletedFilter() != CompletedFilter::All);
     BottomSheetView::Update();
 }
 
@@ -426,10 +439,12 @@ void MenuBottomSheetView::Activate(int index)
             _items[ITEM_LANGUAGE]->SetStateText(GetGameLanguageName(_viewModel->GetGameLanguage()));
             break;
         case ITEM_FAVORITES_FILTER:
+            // the filters apply when the menu closes, see MenuViewModel::Close
             _viewModel->ToggleFavoritesFilter();
             break;
         case ITEM_COMPLETED_FILTER:
-            _viewModel->ToggleCompletedFilter();
+            _viewModel->PickNextCompletedFilter();
+            _items[ITEM_COMPLETED_FILTER]->SetStateText(GetCompletedFilterName(_viewModel->GetCompletedFilter()));
             break;
     }
 }

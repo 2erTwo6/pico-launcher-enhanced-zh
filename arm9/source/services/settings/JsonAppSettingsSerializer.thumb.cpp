@@ -3,6 +3,7 @@
 #include "json/ArduinoJson.h"
 #include "AppSettings.h"
 #include "fat/File.h"
+#include "gui/input/InputKey.h"
 #include "JsonAppSettingsSerializer.h"
 
 #pragma GCC optimize("Os")
@@ -18,8 +19,73 @@
 #define KEY_BACKLIGHT_LEVEL          "backlightLevel"
 #define KEY_SAVE_LOCATION            "saveLocation"
 #define KEY_LAUNCH_TRACKING          "launchTracking"
+#define KEY_EXIT_COMBO               "exitCombo"
 #define KEY_FILE_ASSOCIATIONS        "fileAssociations"
 #define KEY_FILE_ASSOCIATIONS_APPLICATION_PATH  "appPath"
+
+static const struct { const char* name; InputKey key; } sExitComboKeyNames[] =
+{
+    { "A", InputKey::A }, { "B", InputKey::B }, { "X", InputKey::X }, { "Y", InputKey::Y },
+    { "L", InputKey::L }, { "R", InputKey::R }, { "Start", InputKey::Start },
+    { "Select", InputKey::Select }, { "Up", InputKey::DpadUp }, { "Down", InputKey::DpadDown },
+    { "Left", InputKey::DpadLeft }, { "Right", InputKey::DpadRight }
+};
+
+/// @brief Keys of an exit combo like "L+R+Start+Down": names joined by +, in any order
+///        and case, with spaces allowed. A name it doesn't know gives 0. A, B, X and Y
+///        are known too, for a loader that takes them one day; today's turns them down.
+static u16 parseExitCombo(const char* text)
+{
+    InputKey keys = InputKey::None;
+    while (true)
+    {
+        while (*text == ' ')
+            text++;
+        u32 length = 0;
+        while (text[length] != 0 && text[length] != '+' && text[length] != ' ')
+            length++;
+        bool known = false;
+        for (const auto& keyName : sExitComboKeyNames)
+        {
+            if (strlen(keyName.name) == length && strncasecmp(text, keyName.name, length) == 0)
+            {
+                keys |= keyName.key;
+                known = true;
+                break;
+            }
+        }
+        // also an empty name, as in "" or "L+R+"
+        if (!known)
+            return 0;
+        text += length;
+        while (*text == ' ')
+            text++;
+        if (*text == 0)
+            return (u16)keys;
+        if (*text != '+')
+            return 0;
+        text++;
+    }
+}
+
+/// @brief The names of the keys joined by +, like "L+R+Start+Down", or "" for none.
+///        All twelve take 43 characters.
+static void formatExitCombo(u16 keys, String<char, AppSettings::EXIT_COMBO_MAX_LENGTH>& text)
+{
+    char buffer[AppSettings::EXIT_COMBO_MAX_LENGTH + 1];
+    u32 length = 0;
+    for (const auto& keyName : sExitComboKeyNames)
+    {
+        if ((keys & (u16)keyName.key) == 0)
+            continue;
+        if (length != 0)
+            buffer[length++] = '+';
+        strcpy(buffer + length, keyName.name);
+        length += strlen(keyName.name);
+    }
+    buffer[length] = 0;
+    text = buffer;
+}
 
 static const char* serializeRomBrowserLayout(RomBrowserLayout romBrowserLayout)
 {
@@ -167,6 +233,9 @@ static std::unique_ptr<u8[]> writeJson(const AppSettings* appSettings, u32& leng
         json[KEY_BACKLIGHT_LEVEL] = appSettings->backlightLevel;
     json[KEY_SAVE_LOCATION] = serializeSaveLocation(appSettings->saveLocation);
     json[KEY_LAUNCH_TRACKING] = appSettings->launchTracking;
+    // written back as it was read, a typo included, and left out when there was none
+    if (appSettings->exitCombo.GetString()[0] != 0)
+        json[KEY_EXIT_COMBO] = appSettings->exitCombo.GetString();
     serializeFileAssociations(json, appSettings);
 
     u32 outputSize = measureJsonPretty(json);
@@ -231,6 +300,14 @@ static void readJson(AppSettings* appSettings, const JsonDocument& json)
         appSettings->saveLocation = saveLocation;
     }
     appSettings->launchTracking = json[KEY_LAUNCH_TRACKING] | appSettings->launchTracking;
+    // read whole, as PicoDex reads it; a text too long to keep goes back as the keys
+    // it names, so cutting it can't change them, and is left out when it names none
+    const char* exitCombo = json[KEY_EXIT_COMBO] | "";
+    appSettings->exitComboKeys = parseExitCombo(exitCombo);
+    if (strlen(exitCombo) <= AppSettings::EXIT_COMBO_MAX_LENGTH)
+        appSettings->exitCombo = exitCombo;
+    else
+        formatExitCombo(appSettings->exitComboKeys, appSettings->exitCombo);
 
     tryParseFileAssociations(json[KEY_FILE_ASSOCIATIONS], appSettings);
 }
