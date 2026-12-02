@@ -165,5 +165,7 @@ Pico Launcher Enhanced：
 - [@rasalopa](https://github.com/rasalopa)，维护本分支
 - [@marlooonxdd](https://github.com/marlooonxdd)：合盖休眠（[#23](https://github.com/rasalopa/pico-launcher-enhanced/pull/23)），以及图标按钮选择器的一处修复（[#24](https://github.com/rasalopa/pico-launcher-enhanced/pull/24)）
 - [@BigBrainAFK](https://github.com/BigBrainAFK)：DS 游戏多存档位（[#32](https://github.com/rasalopa/pico-launcher-enhanced/pull/32)）
+- [@cgimenes](https://github.com/cgimenes)：查明标题空白、标题错乱以及文件夹逐个消失的原因（[#40](https://github.com/rasalopa/pico-launcher-enhanced/pull/40)、[#42](https://github.com/rasalopa/pico-launcher-enhanced/pull/42)），以及显示设置以错误布局打开的原因（[#43](https://github.com/rasalopa/pico-launcher-enhanced/pull/43)）
+- [@Smealm](https://github.com/Smealm)：提出游戏内退出的按键组合（[#51](https://github.com/rasalopa/pico-launcher-enhanced/pull/51)）
 
 启动器的基础工作全部归功于 LNH 团队——本分支只是在他们出色工作的基础上继续完善。
